@@ -1,0 +1,7 @@
+[
+  {"file":"01-harbor-stationery.pdf","case":"Clean PDF","status":"AUTO_PROCESSED","reasons":[],"fields":{"vendor_name":"Harbor Stationery LLP","invoice_date":"2026-11-03","total_amount":"1180.00","tax_amount":"180.00"}},
+  {"file":"02-monsoon-scan.jpg","case":"Skewed receipt scan","status":"AUTO_PROCESSED","reasons":[],"fields":{"vendor_name":"Monsoon Office Mart","invoice_date":"2026-11-19","total_amount":"2360.00","tax_amount":"360.00"}},
+  {"file":"03-northline-missing-total.pdf","case":"Gross total obscured","status":"NEEDS_HUMAN_REVIEW","reasons":["TOTAL_MISSING"],"fields":{"vendor_name":"Northline Packaging","invoice_date":"2026-11-06","total_amount":null,"tax_amount":"72.00"}},
+  {"file":"04-juniper-future-date.pdf","case":"Invoice issued in the future","status":"NEEDS_HUMAN_REVIEW","reasons":["DATE_IN_FUTURE"],"fields":{"vendor_name":"Juniper Facilities","invoice_date":"2099-02-03","total_amount":"5900.00","tax_amount":"900.00"}},
+  {"file":"05-beacon-two-page.pdf","case":"Totals on page two; zero tax","status":"AUTO_PROCESSED","reasons":[],"fields":{"vendor_name":"Beacon Design Studio","invoice_date":"2026-11-25","total_amount":"4500.00","tax_amount":"0.00"}}
+]

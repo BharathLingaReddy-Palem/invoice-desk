@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice Desk</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/desk.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">▤</span> Invoice Desk</a>
+      <span class="mode" id="mode" role="status">Connecting…</span>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="intro">
+        <p class="eyebrow">Accounts payable</p>
+        <h1 id="title">Invoice intake</h1>
+        <p>Upload a vendor invoice, check any flagged fields, and track the outcome in one place.</p>
+      </div>
+      <form id="upload-form" class="upload">
+        <label for="file" class="drop" id="drop"><span aria-hidden="true">↑</span><strong id="file-label">Choose or drop an invoice</strong><small>PDF, PNG or JPEG · up to 12 MiB</small></label>
+        <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+        <div class="upload-actions">
+          <button type="button" class="text-button" id="samples-button" aria-expanded="false" aria-controls="sample-list">Use a mock invoice</button>
+          <button type="submit" class="primary" id="upload-button" disabled>Extract fields <span aria-hidden="true">↗</span></button>
+        </div>
+        <div hidden id="sample-list" class="sample-list" aria-label="Mock invoices"></div>
+      </form>
+    </section>
+    <p id="message" class="notice" role="status" hidden></p>
+    <section class="metrics" id="metrics" aria-label="Invoice outcome counts"></section>
+    <section class="ledger" aria-labelledby="queue-title">
+      <div class="ledger-header">
+        <div><h2 id="queue-title">Invoice ledger</h2><p id="queue-note">Each upload has one current SQL outcome.</p></div>
+        <label for="filter" class="filter">Show <select id="filter"><option value="">All outcomes</option><option value="NEEDS_HUMAN_REVIEW">Needs review</option><option value="AUTO_PROCESSED">Auto-processed</option><option value="REVIEW_RESOLVED">Reviewed</option><option value="REJECTED">Rejected</option></select></label>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Document / vendor</th><th scope="col">Invoice date</th><th scope="col">Total (INR)</th><th scope="col">Outcome</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty" hidden><strong>No invoices in this view</strong><p>Upload a file or select a different outcome.</p></div>
+    </section>
+    <footer><a href="/docs">API reference</a><span id="business-date"></span></footer>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="detail-head"><div><p class="eyebrow" id="detail-id"></p><h2 id="detail-title"></h2></div><button type="button" id="close-detail" class="close" aria-label="Close invoice">×</button></div>
+    <div class="detail-content" id="detail-content"></div>
+  </dialog>
+</body>
+</html>

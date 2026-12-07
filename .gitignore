@@ -1,0 +1,10 @@
+.env
+.venv/
+.work/
+data/
+__pycache__/
+.pytest_cache/
+*.pyc
+deliverables/*.mp4
+deliverables/*.zip
+Simpo.ai-FDE-Assignment.pdf

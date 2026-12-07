@@ -1,0 +1,205 @@
+{
+  "run_date": "2026-12-07",
+  "models": {
+    "vision": {
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fields_correct": 20,
+      "field_count": 20,
+      "invoices_exact": 5,
+      "outcomes_exact": 5,
+      "sql_counts": {
+        "AUTO_PROCESSED": 3,
+        "NEEDS_HUMAN_REVIEW": 2,
+        "REVIEW_RESOLVED": 0,
+        "REJECTED": 0
+      },
+      "case_count": 5,
+      "results": [
+        {
+          "file": "01-harbor-stationery.pdf",
+          "case": "Clean PDF",
+          "actual": {
+            "vendor_name": "Harbor Stationery LLP",
+            "invoice_date": "2026-11-03",
+            "total_amount": "1180.00",
+            "tax_amount": "180.00"
+          },
+          "fields_correct": 4,
+          "status": "AUTO_PROCESSED",
+          "reasons": [],
+          "rule_match": true,
+          "latency_ms": 1299,
+          "sql_id": 1
+        },
+        {
+          "file": "02-monsoon-scan.jpg",
+          "case": "Skewed receipt scan",
+          "actual": {
+            "vendor_name": "Monsoon Office Mart",
+            "invoice_date": "2026-11-19",
+            "total_amount": "2360.00",
+            "tax_amount": "360.00"
+          },
+          "fields_correct": 4,
+          "status": "AUTO_PROCESSED",
+          "reasons": [],
+          "rule_match": true,
+          "latency_ms": 1148,
+          "sql_id": 2
+        },
+        {
+          "file": "03-northline-missing-total.pdf",
+          "case": "Gross total obscured",
+          "actual": {
+            "vendor_name": "Northline Packaging",
+            "invoice_date": "2026-11-06",
+            "total_amount": null,
+            "tax_amount": "72.00"
+          },
+          "fields_correct": 4,
+          "status": "NEEDS_HUMAN_REVIEW",
+          "reasons": [
+            "TOTAL_MISSING"
+          ],
+          "rule_match": true,
+          "latency_ms": 1980,
+          "sql_id": 3
+        },
+        {
+          "file": "04-juniper-future-date.pdf",
+          "case": "Invoice issued in the future",
+          "actual": {
+            "vendor_name": "Juniper Facilities",
+            "invoice_date": "2099-02-03",
+            "total_amount": "5900.00",
+            "tax_amount": "900.00"
+          },
+          "fields_correct": 4,
+          "status": "NEEDS_HUMAN_REVIEW",
+          "reasons": [
+            "DATE_IN_FUTURE"
+          ],
+          "rule_match": true,
+          "latency_ms": 1406,
+          "sql_id": 4
+        },
+        {
+          "file": "05-beacon-two-page.pdf",
+          "case": "Totals on page two; zero tax",
+          "actual": {
+            "vendor_name": "Beacon Design Studio",
+            "invoice_date": "2026-11-25",
+            "total_amount": "4500.00",
+            "tax_amount": "0.00"
+          },
+          "fields_correct": 4,
+          "status": "AUTO_PROCESSED",
+          "reasons": [],
+          "rule_match": true,
+          "latency_ms": 1914,
+          "sql_id": 5
+        }
+      ]
+    },
+    "parse": {
+      "model": "nvidia/nemotron-3.5-parse",
+      "fields_correct": 20,
+      "field_count": 20,
+      "invoices_exact": 5,
+      "outcomes_exact": 5,
+      "sql_counts": {
+        "AUTO_PROCESSED": 3,
+        "NEEDS_HUMAN_REVIEW": 2,
+        "REVIEW_RESOLVED": 0,
+        "REJECTED": 0
+      },
+      "case_count": 5,
+      "results": [
+        {
+          "file": "01-harbor-stationery.pdf",
+          "case": "Clean PDF",
+          "actual": {
+            "vendor_name": "Harbor Stationery LLP",
+            "invoice_date": "2026-11-03",
+            "total_amount": "1180.00",
+            "tax_amount": "180.00"
+          },
+          "fields_correct": 4,
+          "status": "AUTO_PROCESSED",
+          "reasons": [],
+          "rule_match": true,
+          "latency_ms": 1316,
+          "sql_id": 1
+        },
+        {
+          "file": "02-monsoon-scan.jpg",
+          "case": "Skewed receipt scan",
+          "actual": {
+            "vendor_name": "Monsoon Office Mart",
+            "invoice_date": "2026-11-19",
+            "total_amount": "2360.00",
+            "tax_amount": "360.00"
+          },
+          "fields_correct": 4,
+          "status": "AUTO_PROCESSED",
+          "reasons": [],
+          "rule_match": true,
+          "latency_ms": 1110,
+          "sql_id": 2
+        },
+        {
+          "file": "03-northline-missing-total.pdf",
+          "case": "Gross total obscured",
+          "actual": {
+            "vendor_name": "Northline Packaging",
+            "invoice_date": "2026-11-06",
+            "total_amount": null,
+            "tax_amount": "72.00"
+          },
+          "fields_correct": 4,
+          "status": "NEEDS_HUMAN_REVIEW",
+          "reasons": [
+            "TOTAL_MISSING"
+          ],
+          "rule_match": true,
+          "latency_ms": 1016,
+          "sql_id": 3
+        },
+        {
+          "file": "04-juniper-future-date.pdf",
+          "case": "Invoice issued in the future",
+          "actual": {
+            "vendor_name": "Juniper Facilities",
+            "invoice_date": "2099-02-03",
+            "total_amount": "5900.00",
+            "tax_amount": "900.00"
+          },
+          "fields_correct": 4,
+          "status": "NEEDS_HUMAN_REVIEW",
+          "reasons": [
+            "DATE_IN_FUTURE"
+          ],
+          "rule_match": true,
+          "latency_ms": 867,
+          "sql_id": 4
+        },
+        {
+          "file": "05-beacon-two-page.pdf",
+          "case": "Totals on page two; zero tax",
+          "actual": {
+            "vendor_name": "Beacon Design Studio",
+            "invoice_date": "2026-11-25",
+            "total_amount": "4500.00",
+            "tax_amount": "0.00"
+          },
+          "fields_correct": 4,
+          "status": "AUTO_PROCESSED",
+          "reasons": [],
+          "rule_match": true,
+          "latency_ms": 1743,
+          "sql_id": 5
+        }
+      ]
+    }
+  }
+}

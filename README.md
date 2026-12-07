@@ -1,0 +1,78 @@
+# Invoice Desk
+
+Simpo.ai Forward Deployed Engineering assignment, Option 3. A junior accountant uploads an INR invoice, sees the vendor, issue date, gross total and tax, and can resolve flagged fields beside the original. Every upload with a file has one current SQL outcome.
+
+[Two-page Pilot Pack](deliverables/Invoice-Desk-Pilot-Pack.pdf) · [Live model comparison](deliverables/model-comparison.json) · [Mock invoices and expected outcomes](samples/expected.json) · [Demo guide](deliverables/DEMO.md)
+
+## Engineering & AI Log
+
+| Item | Record |
+| --- | --- |
+| Tools used | Codex drafted and revised the implementation, UI, test invoices and pilot pack. FastAPI and SQLite run intake and review. PDFium and Pillow render model inputs. NVIDIA NIM runs extraction. Pytest, Playwright and direct SQL check the workflow. |
+| AI contributions | Codex generated the initial vendor-label regex, the strict four-field prompt and JSON schema, the SQL outcome view, endpoint and UI boilerplate, mock invoice generator and regression tests. The hosted models supply extraction values at runtime. |
+| Design decision | The application uses the vision model for extraction and Python for review policy. SQLite stores the original record and a separate review row, so the outcome view can show a single current state while retaining the initial reasons. A two-model pipeline would add a second remote call and more field-mapping logic per upload. Python also made the local reviewer setup possible without Java and Maven. |
+| Hardest bug | In the first live Parse run, the label matcher read the heading `Supplier details` as the vendor `details`. On other samples that value conflicted with the explicit `Vendor:` field and produced null. The regression test uses captured layout markup with the heading, verifies the vendor in the invoice masthead, and checks both review rules on the same record. |
+
+The discarded AI-generated line allowed a plain space after a vendor alias, so `Supplier details` qualified as a field-value pair.
+
+```python
+match = re.fullmatch(rf"(?:{aliases})(?:\s*[:=]\s*|\s+|$)(.*)", line, re.I)
+```
+
+The vendor matcher now expects a labelled boundary. If the vendor label is absent, Parse can use a top-of-page title immediately followed by an invoice heading. Other conflicting or absent values stay null. The updated live run is a development-sample check because the five mock invoices also informed that fix.
+
+## Run locally
+
+Use Python 3.11+ with [dependencies](requirements.txt). An existing Conda environment works with the same dependencies installed.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.venv\Scripts\python.exe -m uvicorn invoice_desk.main:app --host 127.0.0.1 --port 8000
+```
+
+Set `NVIDIA_API_KEY` in `.env` for live extraction. The app also reads the existing `api_key` name. Open `http://127.0.0.1:8000` and use **Use a mock invoice**, then **Extract fields**. The API reference is at `/docs`. The database starts empty and defaults to `data/invoices.sqlite3`. Set `INVOICE_DB` to use another database.
+
+| `EXTRACTION_MODE` | Behavior |
+| --- | --- |
+| `vision` (default) | Send rendered page images together to Nemotron 3.5 Super VL and constrain the four-field JSON response. |
+| `parse` | Send one page at a time to Nemotron 3.5 Parse, then map labelled text and layout to the same four fields. |
+| `fixture` | Replay the labelled extraction values for the five exact sample files without a network call. The badge identifies the mode and the same review and SQL paths still run. Other valid documents go to review. |
+
+On Windows, set `$env:EXTRACTION_MODE = 'fixture'` before starting Uvicorn to try the included samples without an API key. On macOS or Linux, use `.venv/bin/python` and set `EXTRACTION_MODE=fixture` in the environment or `.env`.
+
+```powershell
+curl.exe -F "file=@samples/01-harbor-stationery.pdf" http://127.0.0.1:8000/api/invoices
+.venv\Scripts\python.exe -m scripts.sql_outcomes
+.venv\Scripts\python.exe -m pytest -q
+```
+
+## Validation and staff handoff
+
+The date check uses the business timezone, Asia/Kolkata by default. Totals and tax are exact minor-unit integers in SQLite and two-decimal strings in JSON. Unknown values remain null. A missing total or a future invoice date always triggers `NEEDS_HUMAN_REVIEW`. Missing vendor, missing date, missing tax, or an unavailable extraction also require review. A printed tax of `0.00` is valid. An upload outside the supported formats or file limits is `REJECTED` and the invalid bytes are discarded. An HTTP request without a multipart `file` is rejected before an upload exists.
+
+The clerk opens the original at the review step and saves the verified values with a name and a note. The review endpoint validates the values again. A single SQL insert records resolution and rejects a second simultaneous or repeated save. Re-uploading creates a new upload ID so each attempt remains visible. Compare `uploads`, `reviews`, and the `invoice_outcomes` view in [the schema](invoice_desk/schema.sql).
+
+This is a local, single-team INR pilot for positive vendor invoices. Accepted files are PDF, PNG or JPEG, up to 12 MiB and six PDF pages. The app does not post to Tally or Excel. The staff member enters verified values there. The reviewer name is self-reported in the pilot interface. Live modes send document images to NVIDIA. Use the supplied mock documents for the assignment.
+
+## Verified results on 7 December 2026
+
+| Mock invoice | Expected / observed SQL outcome in both live modes |
+| --- | --- |
+| Harbor Stationery, clean PDF | `AUTO_PROCESSED` |
+| Monsoon Office Mart, skewed scan | `AUTO_PROCESSED` |
+| Northline Packaging, obscured total | `NEEDS_HUMAN_REVIEW` · `TOTAL_MISSING` |
+| Juniper Facilities, future issue date | `NEEDS_HUMAN_REVIEW` · `DATE_IN_FUTURE` |
+| Beacon Design Studio, two pages and zero tax | `AUTO_PROCESSED` |
+
+Both live models matched 20 of 20 field expectations and 5 of 5 SQL outcomes including reason codes. An expected null counts as a field match. The observed intake split was 3 automatic, 2 flagged and 0 rejected. The five intentionally challenging cases do not estimate the 100-invoice pilot accuracy or review rate.
+
+Super VL remains the default because it reads all pages in one request and emits the target JSON directly. Parse can expose document layout and is useful when starting with OCR or tables. In the final mock run the median extraction was **1.41 s for Vision** and **1.11 s for Parse**, excluding local rendering. Hosted latency varies by load and these timings are from one run. [Super VL API](https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b/apireference) · [Parse API](https://build.nvidia.com/nvidia/nemotron-3.5-parse/apireference)
+
+```powershell
+.venv\Scripts\python.exe -m scripts.compare_models
+.venv\Scripts\python.exe scripts/make_pilot_pack.py
+```
+
+`scripts.compare_models` uses separate temporary databases and makes live NVIDIA requests. The JSON evidence includes the expected case, actual fields, reasons, timings and SQL record IDs. The automated tests can run offline. They cover all five intake outcomes, both rules together, original file access, zero tax, rejected file audit, provider failure, and safe repeated review.
