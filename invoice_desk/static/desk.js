@@ -142,7 +142,7 @@ function detail(row) {
       row.status === "REVIEW_RESOLVED" ? `Reviewed by ${row.reviewer}. ${row.review_note}` : "The invoice passed intake validation."));
     if (row.reasons.length) {
       const reasons = node("ul", undefined, "reasons");
-      row.reasons.forEach((reason) => reasons.append(node("li", reason)));
+      row.reasons.forEach((reason) => reasons.append(node("li", open ? reason : `At intake · ${reason}`)));
       panel.append(reasons);
     }
     const form = node("form");
