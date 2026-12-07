@@ -4,6 +4,10 @@ Simpo.ai Forward Deployed Engineering assignment, Option 3. A junior accountant 
 
 [Two-page Pilot Pack](deliverables/Invoice-Desk-Pilot-Pack.pdf) · [Live model comparison](deliverables/model-comparison.json) · [Mock invoices and expected outcomes](samples/expected.json) · [Demo guide](deliverables/DEMO.md)
 
+For the hosted upgrade with private user accounts and batch processing, see the [hosting guide](deliverables/HOSTING.md).
+
+**Hosted UI previews** · [Sign in](deliverables/screenshots/01-login-desktop.png) · [Batch upload](deliverables/screenshots/03-batch-upload.png) · [Invoice review](deliverables/screenshots/05-invoice-review.png) · [Mobile ledger](deliverables/screenshots/06-ledger-mobile.png)
+
 ## Engineering & AI Log
 
 | Item | Record |

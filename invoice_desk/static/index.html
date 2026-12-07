@@ -11,7 +11,7 @@
   <header class="topbar">
     <div class="top-inner">
       <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">▤</span> Invoice Desk</a>
-      <span class="mode" id="mode" role="status">Connecting…</span>
+      <div class="account-bar"><span class="mode" id="mode" role="status">Connecting…</span><button type="button" id="sign-out" class="sign-out" hidden>Sign out</button></div>
     </div>
   </header>
   <main>
@@ -19,11 +19,13 @@
       <div class="intro">
         <p class="eyebrow">Accounts payable</p>
         <h1 id="title">Invoice intake</h1>
-        <p>Upload a vendor invoice, check any flagged fields, and track the outcome in one place.</p>
+        <p id="intro-copy">Upload a vendor invoice, check any flagged fields, and track the outcome in one place.</p>
       </div>
       <form id="upload-form" class="upload">
-        <label for="file" class="drop" id="drop"><span aria-hidden="true">↑</span><strong id="file-label">Choose or drop an invoice</strong><small>PDF, PNG or JPEG · up to 12 MiB</small></label>
+        <label for="file" class="drop" id="drop"><span aria-hidden="true">↑</span><strong id="file-label">Choose or drop an invoice</strong><small>PDF, PNG or JPEG · up to 12 MiB per invoice</small></label>
         <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">
+        <ol id="selected-files" class="selected-files" aria-label="Staged documents" hidden></ol>
+        <label id="combine-row" class="combine" hidden><input id="combine" type="checkbox"> Combine images as pages of one invoice</label>
         <div class="upload-actions">
           <button type="button" class="text-button" id="samples-button" aria-expanded="false" aria-controls="sample-list">Use a mock invoice</button>
           <button type="submit" class="primary" id="upload-button" disabled>Extract fields <span aria-hidden="true">↗</span></button>
@@ -36,7 +38,7 @@
     <section class="ledger" aria-labelledby="queue-title">
       <div class="ledger-header">
         <div><h2 id="queue-title">Invoice ledger</h2><p id="queue-note">Each upload has one current SQL outcome.</p></div>
-        <label for="filter" class="filter">Show <select id="filter"><option value="">All outcomes</option><option value="NEEDS_HUMAN_REVIEW">Needs review</option><option value="AUTO_PROCESSED">Auto-processed</option><option value="REVIEW_RESOLVED">Reviewed</option><option value="REJECTED">Rejected</option></select></label>
+        <div class="ledger-actions"><label for="filter" class="filter">Show <select id="filter"><option value="">All outcomes</option><option value="NEEDS_HUMAN_REVIEW">Needs review</option><option value="AUTO_PROCESSED">Auto-processed</option><option value="REVIEW_RESOLVED">Reviewed</option><option value="REJECTED">Rejected</option></select></label><a class="text-button export-link" id="export-link" href="/api/export.csv" hidden>Export CSV</a></div>
       </div>
       <div class="table-scroll">
         <table>

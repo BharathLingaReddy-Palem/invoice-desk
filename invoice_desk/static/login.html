@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Invoice Desk</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/login.js"></script>
+</head>
+<body class="login-page">
+  <header class="topbar"><div class="top-inner"><a href="/" class="brand"><span class="brand-mark" aria-hidden="true">▤</span> Invoice Desk</a></div></header>
+  <main class="login-layout">
+    <section class="login-intro" aria-labelledby="login-intro-title">
+      <p class="eyebrow">Accounts payable</p>
+      <h1 id="login-intro-title">Your invoices.<br>One workspace.</h1>
+      <p>Upload vendor invoices in batches. Check flagged fields against the original and keep a history of every correction.</p>
+    </section>
+    <section class="login-card" aria-labelledby="login-title">
+      <h2 id="login-title">Sign in</h2>
+      <p>Use Google or an email code to open your private invoice ledger. A first sign-in creates your account.</p>
+      <a href="/api/auth/google" class="google-button" id="google-login"><span aria-hidden="true">G</span> Continue with Google</a>
+      <div class="login-divider"><span>or use email</span></div>
+      <form id="email-login">
+        <label for="email-address">Email address</label>
+        <input id="email-address" type="email" autocomplete="email" required placeholder="you@example.com">
+        <div id="code-field" hidden>
+          <label for="email-code">Sign-in code</label>
+          <input id="email-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}">
+        </div>
+        <button type="submit" class="primary" id="send-code">Send sign-in code</button>
+        <button type="button" class="text-button" id="reset-code" hidden>Use a different email</button>
+      </form>
+      <p class="notice" id="login-message" role="status" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

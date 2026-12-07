@@ -135,4 +135,10 @@ def create_app(db_path=None, extractor=None, clock=None):
     return app
 
 
-app = create_app()
+_environment = settings()
+if _environment.get("INVOICE_HOSTED") == "1":
+    from .hosted import create_hosted_app
+
+    app = create_hosted_app(_environment)
+else:
+    app = create_app()

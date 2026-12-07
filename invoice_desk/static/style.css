@@ -93,6 +93,29 @@ input[data-flag="true"] { border-color: #b67439; background: #fff7e7; }
 .review-panel details { margin-top: 10px; font-size: .82rem; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.account-bar, .ledger-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sign-out { padding: 5px 9px; border: 1px solid #6e9281; border-radius: 6px; background: transparent; color: white; }
+.export-link { font-size: .84rem; text-decoration: none; }
+.selected-files { margin: 10px 0 4px; padding-left: 30px; font-size: .82rem; }
+.selected-files li { padding: 3px 0; overflow-wrap: anywhere; }
+.selected-files button { margin-left: 5px; padding: 2px 6px; }
+.combine { display: flex; gap: 5px; align-items: center; font-size: .83rem; margin: 8px 4px; }
+.pill[data-status="QUEUED"], .pill[data-status="PROCESSING"] { background: #e8edf4; color: #38536d; }
+.hosted-metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.login-layout { display: grid; grid-template-columns: 1.12fr minmax(300px, .88fr); gap: clamp(36px, 9vw, 120px); align-items: center; min-height: min(680px, calc(100vh - 70px)); }
+.login-intro h1 { font-size: clamp(3.3rem, 5.9vw, 6rem); }
+.login-intro > p:last-child { color: var(--muted); line-height: 1.65; max-width: 410px; font-size: 1.05rem; }
+.login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: clamp(20px, 4vw, 42px); }
+.login-card > p { color: var(--muted); line-height: 1.55; margin: 10px 0 22px; }
+.google-button { background: white; display: flex; justify-content: center; gap: 10px; align-items: center; border: 1px solid #b7c8bb; border-radius: 8px; padding: 11px; text-decoration: none; font-weight: 650; }
+.google-button span { font-weight: 800; font-size: 1.15em; color: #3267cc; }
+.google-button[aria-disabled="true"] { opacity: .55; }
+.login-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .77rem; margin: 17px 0; }
+.login-divider::before, .login-divider::after { content: ""; background: var(--border); height: 1px; flex: 1; }
+.login-card label { font-weight: 650; font-size: .85rem; display: block; margin-bottom: 5px; }
+.login-card input { width: 100%; padding: 10px; background: #fffefa; border: 1px solid #b9c8bc; border-radius: 7px; margin-bottom: 12px; }
+.login-card .primary { width: 100%; }
+.login-card .notice { margin: 14px 0 0; font-size: .83rem; }
 @media (max-width: 760px) {
   main { padding: 29px 14px 15px; }
   .top-inner { padding: 11px 14px; }
@@ -103,4 +126,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .ledger-header { flex-wrap: wrap; }
   .detail-content { grid-template-columns: 1fr; }
   .preview { height: 270px; }
+  .login-layout { grid-template-columns: 1fr; gap: 20px; }
+  .login-intro h1 { font-size: 3.1rem; }
+  .login-intro > p:last-child { margin-bottom: 3px; font-size: .94rem; }
 }

@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: invoice-desk
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn invoice_desk.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.7"
+      - key: INVOICE_HOSTED
+        value: "1"
+      - key: EXTRACTION_MODE
+        value: vision
+      - key: BUSINESS_TIMEZONE
+        value: Asia/Kolkata
+      - key: GOOGLE_SIGN_IN
+        value: "0"
+      - key: EMAIL_SIGN_IN
+        value: "0"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
