@@ -4,7 +4,7 @@ Simpo.ai Forward Deployed Engineering assignment, Option 3. A junior accountant 
 
 [Two-page Pilot Pack](deliverables/Invoice-Desk-Pilot-Pack.pdf) · [Live model comparison](deliverables/model-comparison.json) · [Mock invoices and expected outcomes](samples/expected.json) · [Demo guide](deliverables/DEMO.md)
 
-For the hosted upgrade with private user accounts and batch processing, see the [hosting guide](deliverables/HOSTING.md).
+[Open the live app](https://invoice-desk-x7p0.onrender.com/login) · [Hosting guide](deliverables/HOSTING.md)
 
 **Hosted UI previews** · [Sign in](deliverables/screenshots/01-login-desktop.png) · [Batch upload](deliverables/screenshots/03-batch-upload.png) · [Invoice review](deliverables/screenshots/05-invoice-review.png) · [Mobile ledger](deliverables/screenshots/06-ledger-mobile.png)
 
@@ -24,6 +24,30 @@ match = re.fullmatch(rf"(?:{aliases})(?:\s*[:=]\s*|\s+|$)(.*)", line, re.I)
 ```
 
 The vendor matcher now expects a labelled boundary. If the vendor label is absent, Parse can use a top-of-page title immediately followed by an invoice heading. Other conflicting or absent values stay null. The updated live run is a development-sample check because the five mock invoices also informed that fix.
+
+## Hosted app
+
+Sign in with **Continue with Google**. Supabase Auth manages your account and session. Email-code sign-in awaits sender setup. Select up to 10 invoices per batch. The backend processes up to two invoices concurrently and keeps a separate status for each invoice. You can also combine up to six ordered images into one invoice PDF.
+
+### Storage and limits
+
+Original files are stored in the private `invoice-desk-private` bucket in Supabase Storage. Extracted fields, queue status, and review history are stored in the PostgreSQL table `desk_invoices`. Invoice access is scoped to the signed-in account. The live model receives rendered invoice pages for extraction. [Hosted schema](supabase/migrations/202612070001_invoice_desk.sql)
+
+| Limit | Current value |
+| --- | --- |
+| Supabase Free file storage | 1 GB shared across the organization's projects and buckets |
+| Invoice Desk storage per account | 50 MiB and up to 300 invoices |
+| Invoice Desk upload limits | 12 MiB and up to 6 pages per invoice, 25 invoices per account per day |
+
+Supabase Free can pause a project after one week of inactivity. [Supabase plan limits](https://supabase.com/pricing) · [Organization-level billing](https://supabase.com/docs/guides/platform/billing-on-supabase)
+
+### Hosting and uptime
+
+The app runs on **Render Free**. Render spins it down after 15 minutes without incoming traffic. The next request wakes it and can take about a minute. Supabase retains saved invoices and queued jobs during a Render restart or redeploy. Workers pick up pending jobs after the app wakes. [Render Free limits](https://render.com/docs/free)
+
+Cloudflare Pages can serve the frontend for free. Invoice Desk's current FastAPI backend renders PDFs and runs a Python background worker, so moving the frontend alone leaves the backend's idle behavior in place. A Cloudflare Workers deployment would require adapting that processing flow. Cloudflare Containers requires a paid Workers plan. [Pages pricing](https://developers.cloudflare.com/pages/functions/pricing/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/)
+
+A paid Render service is the simplest way to avoid the idle sleep timer with the current setup. Free VM options have their own limits. Google Compute Engine includes an eligible `e2-micro` VM in select U.S. regions, with separate network charges possible. Oracle Always Free may reclaim idle VMs. [Google Cloud Free Tier](https://docs.cloud.google.com/free/docs/free-cloud-features#compute) · [Google Cloud network pricing](https://cloud.google.com/vpc/network-pricing) · [Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
 
 ## Run locally
 
@@ -52,13 +76,13 @@ curl.exe -F "file=@samples/01-harbor-stationery.pdf" http://127.0.0.1:8000/api/i
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-## Validation and staff handoff
+## Local validation and staff handoff
 
 The date check uses the business timezone, Asia/Kolkata by default. Totals and tax are exact minor-unit integers in SQLite and two-decimal strings in JSON. Unknown values remain null. A missing total or a future invoice date always triggers `NEEDS_HUMAN_REVIEW`. Missing vendor, missing date, missing tax, or an unavailable extraction also require review. A printed tax of `0.00` is valid. An upload outside the supported formats or file limits is `REJECTED` and the invalid bytes are discarded. An HTTP request without a multipart `file` is rejected before an upload exists.
 
 The clerk opens the original at the review step and saves the verified values with a name and a note. The review endpoint validates the values again. A single SQL insert records resolution and rejects a second simultaneous or repeated save. Re-uploading creates a new upload ID so each attempt remains visible. Compare `uploads`, `reviews`, and the `invoice_outcomes` view in [the schema](invoice_desk/schema.sql).
 
-This is a local, single-team INR pilot for positive vendor invoices. Accepted files are PDF, PNG or JPEG, up to 12 MiB and six PDF pages. The app does not post to Tally or Excel. The staff member enters verified values there. The reviewer name is self-reported in the pilot interface. Live modes send document images to NVIDIA. Use the supplied mock documents for the assignment.
+The local pilot supports positive INR vendor invoices in PDF, PNG or JPEG, up to 12 MiB and six PDF pages. Staff enter verified values in Tally or Excel. The local review form asks for the reviewer name. Live modes send document images to NVIDIA. Use the supplied mock documents for the assignment.
 
 ## Verified results on 7 December 2026
 
