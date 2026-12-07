@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS reviews (
     tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0)
 );
 
+CREATE TABLE IF NOT EXISTS upload_categories (
+    upload_id INTEGER PRIMARY KEY REFERENCES uploads(id) ON DELETE CASCADE,
+    category TEXT NOT NULL CHECK (category IN ('groceries', 'utilities', 'shopping', 'travel', 'other'))
+);
+
 CREATE VIEW IF NOT EXISTS invoice_outcomes AS
 SELECT u.id, u.filename, u.received_at, u.mode, u.model, u.latency_ms,
        u.intake_status, u.original_fields, u.reason_codes, u.rejection_reason,

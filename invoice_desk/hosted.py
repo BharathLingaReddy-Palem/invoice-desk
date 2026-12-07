@@ -4,7 +4,7 @@ import io
 import logging
 import time
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event, Thread
 from uuid import UUID
@@ -19,7 +19,7 @@ from pydantic import Field
 
 from .accounts import accounts
 from .cloud import CloudError, Supabase, extraction_result, serialize
-from .domain import REASONS, InvoiceFields
+from .domain import REASONS, CategoryUpdate, InvoiceFields
 from .extract import FIELDS, MAX_PAGES, MAX_UPLOAD, MODES, SAMPLES, ExtractionUnavailable
 from .extract import InvalidDocument, NvidiaExtractor, render_document
 
@@ -68,8 +68,13 @@ def combine_images(files):
 
 
 def process_job(cloud, engine, row, today):
+    if row["delete_requested"]:
+        cloud.delete(row)
+        return
     started = time.perf_counter()
     try:
+        if row["attempts"] > 3:
+            raise ExtractionUnavailable("Retry limit reached.")
         raw = cloud.document(row)
         fields = engine.extract(render_document(raw), row["sha256"])
     except InvalidDocument as exc:
@@ -126,7 +131,7 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
             cloud.client.close()
             engine.client.close()
 
-    app = FastAPI(title="Invoice Desk", version="2.0.0", lifespan=lifespan)
+    app = FastAPI(title="Invoice Desk", version="2.2.0", lifespan=lifespan)
     app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
     app.mount("/samples", StaticFiles(directory=SAMPLES), name="samples")
     router, account = accounts(cloud, origin, google, email)
@@ -135,8 +140,8 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
     @app.middleware("http")
     async def headers(request, call_next):
         request_origin = request.headers.get("origin")
-        if request.method == "POST" and (request_origin not in (None, origin) or
-                                         request.headers.get("sec-fetch-site") == "cross-site"):
+        if request.method in ("POST", "PATCH", "DELETE") and (request_origin not in (None, origin) or
+                                                      request.headers.get("sec-fetch-site") == "cross-site"):
             return JSONResponse({"detail": "Request must come from Invoice Desk."}, status_code=403)
         if request.method == "POST" and request.url.path == "/api/invoices":
             content_length = request.headers.get("content-length", "")
@@ -179,7 +184,8 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
 
     @app.post("/api/invoices", status_code=202)
     def upload(file: UploadFile = File(...), pages: list[UploadFile] = File(default=[]),
-               request_id: UUID = Form(...), user=Depends(account)):
+               request_id: UUID = Form(...), batch_id: UUID | None = Form(None),
+               allow_duplicate: bool = Form(False), user=Depends(account)):
         if len(pages) >= MAX_PAGES:
             raise HTTPException(413, "An invoice can have up to six pages.")
         raws = [source.file.read(MAX_UPLOAD + 1) for source in (file, *pages)]
@@ -192,9 +198,19 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
         if pages:
             name = Path(name).stem + "-combined.pdf"
         digest = hashlib.sha256(raw).hexdigest()
-        row = cloud.reserve(user["id"], str(request_id), name, file_type(raw), digest, len(raw))
-        if row is None:
-            raise HTTPException(429, "Account limit reached. The beta allows 25 uploads per day and 50 MiB of documents.")
+        reservation = cloud.reserve(user["id"], str(request_id), name, file_type(raw), digest, len(raw),
+                                    str(batch_id) if batch_id else None, allow_duplicate)
+        outcome = reservation["outcome"]
+        if outcome == "duplicate":
+            return JSONResponse({"code": "DUPLICATE", "detail": "This file matches an existing invoice.",
+                                 "invoice": serialize(reservation["invoice"])}, status_code=409)
+        if outcome == "daily_limit":
+            raise HTTPException(429, "The account limit is 25 invoices in 24 hours.")
+        if outcome == "storage_limit":
+            raise HTTPException(429, "The account limit is 50 MiB or 300 invoices. Delete an invoice to free capacity.")
+        if outcome == "removed":
+            raise HTTPException(409, "This upload was deleted. Select the file again to start a new upload.")
+        row = reservation["invoice"]
         if row["sha256"] != digest:
             raise HTTPException(409, "This upload request was already used for a different document.")
         if row["status"] == "STAGING":
@@ -210,11 +226,21 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
             raise HTTPException(404, "Invoice was not found.")
         return row
 
+    @app.patch("/api/invoices/{invoice_id}/category")
+    def categorize(invoice_id: int, edit: CategoryUpdate, user=Depends(account)):
+        row = record(invoice_id, user)
+        if row["delete_requested"] or row["status"] not in ("AUTO_PROCESSED", "NEEDS_HUMAN_REVIEW", "REVIEW_RESOLVED"):
+            raise HTTPException(409, "Only readable bills can be categorized.")
+        updated = cloud.set_category(row, edit.category)
+        if updated is None:
+            raise HTTPException(409, "The invoice changed. Refresh and try again.")
+        return serialize(updated)
+
     @app.get("/api/invoices/{invoice_id}/document")
     @app.get("/api/invoices/{invoice_id}/preview", include_in_schema=False)
     def original(invoice_id: int, request: Request, user=Depends(account)):
         row = record(invoice_id, user)
-        if row["status"] in ("REJECTED", "STAGING"):
+        if row["delete_requested"] or row["status"] in ("REJECTED", "STAGING"):
             raise HTTPException(404, "Original document is unavailable.")
         raw = cloud.document(row)
         if request.url.path.endswith("/preview"):
@@ -228,13 +254,40 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
         if reasons or not edit.note.strip():
             raise HTTPException(422, [REASONS[reason] for reason in reasons] or ["Enter a review note."])
         values = edit.model_dump(mode="json", include=set(FIELDS))
-        rows = cloud.patch({"id": row["id"], "owner_id": user["id"], "status": "NEEDS_HUMAN_REVIEW"}, {
+        rows = cloud.patch({"id": row["id"], "owner_id": user["id"], "status": "NEEDS_HUMAN_REVIEW",
+                            "delete_requested": "false"}, {
             **values, "status": "REVIEW_RESOLVED", "resolved_at": datetime.now(timezone.utc).isoformat(),
             "reviewer": user.get("email") or user["id"], "review_note": edit.note.strip(),
         })
         if not rows:
             raise HTTPException(409, "Only an open review can be resolved.")
         return serialize(rows[0])
+
+    @app.post("/api/invoices/{invoice_id}/retry", status_code=202)
+    def retry_invoice(invoice_id: int, user=Depends(account)):
+        row = record(invoice_id, user)
+        if "EXTRACTION_UNAVAILABLE" not in row["reason_codes"]:
+            raise HTTPException(409, "Only a failed extraction can be retried.")
+        rows = cloud.patch({"id": invoice_id, "owner_id": user["id"], "status": "NEEDS_HUMAN_REVIEW",
+                            "delete_requested": "false"}, {
+            "status": "QUEUED", "attempts": 0, "available_at": datetime.now(timezone.utc).isoformat(),
+        })
+        if not rows:
+            raise HTTPException(409, "This invoice is no longer available to retry.")
+        wake.set()
+        return serialize(rows[0])
+
+    @app.delete("/api/invoices/{invoice_id}", status_code=202)
+    def delete_invoice(invoice_id: int, user=Depends(account)):
+        row = record(invoice_id, user)
+        if row["status"] in ("STAGING", "QUEUED", "PROCESSING"):
+            raise HTTPException(409, "Wait for processing to finish before deleting this invoice.")
+        rows = cloud.patch({"id": invoice_id, "owner_id": user["id"], "status": row["status"],
+                            "delete_requested": "false"}, {"delete_requested": True})
+        if not rows and not row["delete_requested"]:
+            raise HTTPException(409, "The invoice changed. Refresh and try again.")
+        wake.set()
+        return {"id": invoice_id, "status": "DELETING"}
 
     @app.get("/api/export.csv")
     def export(user=Depends(account)):
@@ -243,6 +296,8 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
         writer = csv.writer(output)
         writer.writerow(columns)
         for row in cloud.snapshot(user["id"])["invoices"]:
+            if row["status"] == "DELETING":
+                continue
             values = [str(row[key] if row[key] is not None else "") for key in columns]
             writer.writerow(["'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value for value in values])
         return Response(output.getvalue(), media_type="text/csv",

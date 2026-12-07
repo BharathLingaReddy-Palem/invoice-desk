@@ -1,20 +1,51 @@
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, PrivateAttr, field_validator
 
 
 FIELDS = ("vendor_name", "invoice_date", "total_amount", "tax_amount")
 MAX_CENTS = 999_999_999_999
 REASONS = {
     "TOTAL_MISSING": "Total amount is missing or unreadable.",
+    "TOTAL_UNVERIFIED": "Verify the gross total. The printed amounts could not be cross-checked.",
     "DATE_IN_FUTURE": "Invoice date is after today's business date.",
     "EXTRACTION_UNAVAILABLE": "Automatic extraction could not be completed.",
     "VENDOR_MISSING": "Vendor name is missing or unreadable.",
+    "VENDOR_SCRIPT_REVIEW": "Verify the Hindi or Kannada vendor name against the original.",
+    "VENDOR_UNVERIFIED": "Verify the vendor name. The independent extraction could not confirm it.",
     "DATE_MISSING": "Invoice date is missing, unreadable, or ambiguous.",
     "TAX_MISSING": "Tax amount is missing or unreadable. Enter zero only when confirmed.",
 }
+
+
+class BillCategory(StrEnum):
+    GROCERIES = "groceries"
+    UTILITIES = "utilities"
+    SHOPPING = "shopping"
+    TRAVEL = "travel"
+    OTHER = "other"
+
+
+class CategoryUpdate(BaseModel):
+    category: BillCategory
+
+
+CATEGORY_KEYWORDS = {
+    BillCategory.GROCERIES: re.compile(r"\b(grocer(?:y|ies)?|supermarket|supermart|fruit|vegetables|provisions|dairy|bigbasket|dmart)\b", re.I),
+    BillCategory.UTILITIES: re.compile(r"\b(electric(?:ity)?|broadband|internet|telecom|water supply|gas service|gas agency|piped gas)\b", re.I),
+    BillCategory.TRAVEL: re.compile(r"\b(railway|railways|rail|airline|airlines|airways|hotel|metro|cab|taxi|uber|irctc|travels?)\b", re.I),
+    BillCategory.SHOPPING: re.compile(r"\b(stationery|apparel|clothing|bookstore|electronics|retail|amazon|flipkart|myntra)\b", re.I),
+}
+
+
+def bill_category(vendor, saved=None):
+    if saved is not None:
+        return BillCategory(saved)
+    return next((category for category, pattern in CATEGORY_KEYWORDS.items() if pattern.search(vendor or "")),
+                BillCategory.OTHER)
 
 
 class InvoiceFields(BaseModel):
@@ -24,6 +55,8 @@ class InvoiceFields(BaseModel):
     invoice_date: date | None = None
     total_amount: str | None = None
     tax_amount: str | None = None
+    _vendor_unverified: bool = PrivateAttr(default=False)
+    _total_unverified: bool = PrivateAttr(default=False)
 
     @field_validator("vendor_name")
     @classmethod
@@ -92,4 +125,14 @@ class InvoiceFields(BaseModel):
             reasons.append("DATE_MISSING")
         if self.tax_amount is None:
             reasons.append("TAX_MISSING")
+        return reasons
+
+    def intake_reasons(self, today, extraction_failed=False):
+        reasons = self.review_reasons(today, extraction_failed)
+        if self._total_unverified:
+            reasons.append("TOTAL_UNVERIFIED")
+        if self.vendor_name and re.search(r"[\u0900-\u097F\u0C80-\u0CFF]", self.vendor_name):
+            reasons.append("VENDOR_SCRIPT_REVIEW")
+        elif self._vendor_unverified:
+            reasons.append("VENDOR_UNVERIFIED")
         return reasons

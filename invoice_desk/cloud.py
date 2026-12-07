@@ -3,7 +3,10 @@ from uuid import uuid4
 
 import httpx
 
-from .domain import REASONS, InvoiceFields
+from .domain import REASONS, InvoiceFields, bill_category
+
+
+STORAGE_LIMIT = 50 * 1024 * 1024
 
 
 class CloudError(RuntimeError):
@@ -43,24 +46,30 @@ class Supabase:
     def patch(self, conditions, fields):
         return self.rows("PATCH", params={key: f"eq.{value}" for key, value in conditions.items()}, json=fields)
 
-    def reserve(self, owner, request_id, name, mime, digest, size):
-        result = self.rows("POST", "/rest/v1/rpc/desk_reserve", json={
+    def reserve(self, owner, request_id, name, mime, digest, size, batch_id, allow_duplicate):
+        return self.rows("POST", "/rest/v1/rpc/desk_reserve_upload", json={
             "p_owner": owner, "p_request": request_id, "p_name": name, "p_path": f"{owner}/{uuid4()}",
-            "p_mime": mime, "p_hash": digest, "p_size": size,
+            "p_mime": mime, "p_hash": digest, "p_size": size, "p_batch": batch_id, "p_allow_duplicate": allow_duplicate,
         })
-        return result[0] if result else None
 
     def get(self, owner, invoice):
         rows = self.rows("GET", params={"owner_id": f"eq.{owner}", "id": f"eq.{invoice}", "limit": 1})
         return rows[0] if rows else None
 
+    def set_category(self, row, category):
+        rows = self.patch({"id": row["id"], "owner_id": row["owner_id"], "status": row["status"],
+                           "delete_requested": "false"}, {"category": category})
+        return rows[0] if rows else None
+
     def snapshot(self, owner):
         rows = self.rows("GET", params={"owner_id": f"eq.{owner}", "order": "id.desc", "limit": 300})
         counts = {}
-        for row in rows:
-            status = serialize(row)["status"]
+        invoices = [serialize(row) for row in rows]
+        for invoice in invoices:
+            status = invoice["status"]
             counts[status] = counts.get(status, 0) + 1
-        return {"total": len(rows), "counts": counts, "invoices": [serialize(row) for row in rows]}
+        return {"total": len(rows), "counts": counts, "invoices": invoices,
+                "storage": {"used_bytes": sum(row["size_bytes"] for row in rows), "limit_bytes": STORAGE_LIMIT}}
 
     def put_document(self, row, raw):
         try:
@@ -76,8 +85,13 @@ class Supabase:
         return self.request("GET", self.bucket + row["path"]).content
 
     def claim(self):
-        rows = self.rows("POST", "/rest/v1/rpc/desk_claim", json={"p_lease": str(uuid4())})
+        rows = self.rows("POST", "/rest/v1/rpc/desk_claim_work", json={"p_lease": str(uuid4())})
         return rows[0] if rows else None
+
+    def delete(self, row):
+        self.request("DELETE", self.bucket.rstrip("/"), json={"prefixes": [row["path"]]})
+        self.rows("DELETE", params={"id": f"eq.{row['id']}", "owner_id": f"eq.{row['owner_id']}",
+                                    "delete_requested": "eq.true", "lease_id": f"eq.{row['lease_id']}"})
 
     def retry(self, row):
         delay = 5 * 2 ** (row["attempts"] - 1)
@@ -92,16 +106,19 @@ class Supabase:
 def serialize(row):
     keys = ("id", "filename", "received_at", "intake_status", "original_fields", "reason_codes",
             "rejection_reason", "status", "model", "latency_ms", "vendor_name", "invoice_date",
-            "total_amount", "tax_amount", "reviewer", "review_note", "resolved_at")
+            "total_amount", "tax_amount", "reviewer", "review_note", "resolved_at", "batch_id")
     result = {key: row.get(key) for key in keys}
-    if result["status"] == "STAGING":
+    if row.get("delete_requested"):
+        result["status"] = "DELETING"
+    elif result["status"] == "STAGING":
         result["status"] = "QUEUED"
     result["reasons"] = [REASONS[code] for code in result["reason_codes"]]
+    result["category"] = bill_category(result["vendor_name"], row.get("category"))
     return result
 
 
 def extraction_result(fields: InvoiceFields, today, model, latency, failed=False):
-    reasons = fields.review_reasons(today, failed)
+    reasons = fields.intake_reasons(today, failed)
     status = "NEEDS_HUMAN_REVIEW" if reasons else "AUTO_PROCESSED"
     values = fields.model_dump(mode="json")
     return {**values, "intake_status": status, "status": status, "original_fields": values,

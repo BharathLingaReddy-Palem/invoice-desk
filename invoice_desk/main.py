@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 
-from .domain import REASONS, InvoiceFields
+from .domain import REASONS, CategoryUpdate, InvoiceFields
 from .extract import MAX_UPLOAD, MODES, ROOT, SAMPLES, ExtractionUnavailable, InvalidDocument
 from .extract import NvidiaExtractor, render_document, settings
 from .store import InvoiceStore
@@ -63,6 +63,15 @@ def create_app(db_path=None, extractor=None, clock=None):
     def list_invoices(request: Request):
         return request.app.state.store.snapshot()
 
+    @app.patch("/api/invoices/{invoice_id}/category")
+    def categorize(invoice_id: int, edit: CategoryUpdate, request: Request):
+        changed, row = request.app.state.store.set_category(invoice_id, edit.category)
+        if row is None:
+            raise HTTPException(404, "Invoice was not found.")
+        if not changed:
+            raise HTTPException(409, "Only readable bills can be categorized.")
+        return row
+
     @app.post("/api/invoices", status_code=201)
     def upload(request: Request, file: UploadFile = File(...)):
         store = request.app.state.store
@@ -96,7 +105,7 @@ def create_app(db_path=None, extractor=None, clock=None):
             extraction_failed = True
             log.warning("Extraction unavailable (%s): %s", engine.mode, exc)
         latency = round((time.perf_counter() - started) * 1000)
-        reasons = fields.review_reasons(today(), extraction_failed)
+        reasons = fields.intake_reasons(today(), extraction_failed)
         status = "NEEDS_HUMAN_REVIEW" if reasons else "AUTO_PROCESSED"
         return store.record(name, hexdigest, engine.mode, fields, status, reasons, document=raw,
                             mime=document.mime, model=engine.model, latency=latency)

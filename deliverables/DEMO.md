@@ -10,4 +10,4 @@ Publish `Invoice-Desk-Demo.mp4` on Loom or YouTube. The MP4 is stored alongside 
 | 1:59–2:28 | Juniper is future-dated. A simulated vendor correction is verified and recorded |
 | 2:28–3:00 | SQL count reconciliation and 30-day pilot targets |
 
-For a fresh take, start the app with an empty `INVOICE_DB`. Use **Use a mock invoice** for the five supplied cases. Run `python -m scripts.sql_outcomes <database>` to show the rows. A clean model run has three automatic rows and two open reviews. If you demonstrate a verified correction, the same five IDs remain and the current ledger becomes three automatic, one open review and one reviewed.
+For a fresh take, start the app with an empty `INVOICE_DB`. Upload the five supplied cases from `samples/` with the file picker. Run `python -m scripts.sql_outcomes <database>` to show the rows. A clean model run has three automatic rows and two open reviews. If you demonstrate a verified correction, the same five IDs remain and the current ledger becomes three automatic, one open review and one reviewed.

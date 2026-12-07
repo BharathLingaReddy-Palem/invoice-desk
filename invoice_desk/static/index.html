@@ -5,21 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Invoice Desk</title>
   <link rel="stylesheet" href="/assets/style.css">
-  <script defer src="/assets/desk.js"></script>
+  <script type="module" src="/assets/desk.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="top-inner">
       <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">▤</span> Invoice Desk</a>
-      <div class="account-bar"><span class="mode" id="mode" role="status">Connecting…</span><button type="button" id="sign-out" class="sign-out" hidden>Sign out</button></div>
+      <button type="button" id="sign-out" class="sign-out" hidden>Sign out</button>
     </div>
   </header>
   <main>
     <section class="hero" aria-labelledby="title">
       <div class="intro">
-        <p class="eyebrow">Accounts payable</p>
-        <h1 id="title">Invoice intake</h1>
-        <p id="intro-copy">Upload a vendor invoice, check any flagged fields, and track the outcome in one place.</p>
+        <h1 id="title">My Spending</h1>
+        <p id="intro-copy">Upload a bill to see where your money goes.</p>
       </div>
       <form id="upload-form" class="upload">
         <label for="file" class="drop" id="drop"><span aria-hidden="true">↑</span><strong id="file-label">Choose or drop an invoice</strong><small>PDF, PNG or JPEG · up to 12 MiB per invoice</small></label>
@@ -27,32 +26,94 @@
         <ol id="selected-files" class="selected-files" aria-label="Staged documents" hidden></ol>
         <label id="combine-row" class="combine" hidden><input id="combine" type="checkbox"> Combine images as pages of one invoice</label>
         <div class="upload-actions">
-          <button type="button" class="text-button" id="samples-button" aria-expanded="false" aria-controls="sample-list">Use a mock invoice</button>
           <button type="submit" class="primary" id="upload-button" disabled>Extract fields <span aria-hidden="true">↗</span></button>
         </div>
-        <div hidden id="sample-list" class="sample-list" aria-label="Mock invoices"></div>
       </form>
     </section>
     <p id="message" class="notice" role="status" hidden></p>
+    <section class="spending" aria-labelledby="spending-title" id="spending" hidden>
+      <div class="spending-header">
+        <div><h2 id="spending-title">Billed spending</h2><p>Verified bills by bill date</p></div>
+        <p id="spending-review" class="spending-review" role="status" hidden></p>
+      </div>
+      <div class="spending-cards" id="spending-cards" role="group" aria-label="Spending period">
+        <button type="button" class="spending-card" data-period="week" aria-pressed="false"><span>This week</span><strong></strong><small></small></button>
+        <button type="button" class="spending-card" data-period="month" aria-pressed="true"><span>This month</span><strong></strong><small></small></button>
+        <button type="button" class="spending-card" data-period="year" aria-pressed="false"><span>This year</span><strong></strong><small></small></button>
+      </div>
+      <div class="spending-charts">
+        <section class="chart-card" aria-labelledby="trend-title">
+          <div class="chart-header"><h3 id="trend-title">Spending over time</h3><p id="spending-period-note"></p></div>
+          <p id="spending-empty" class="chart-empty" hidden>No verified bills in this period.</p>
+          <div id="spending-trend" class="chart-scroll" hidden>
+            <div class="trend-chart">
+              <div aria-hidden="true" class="chart-scale"><span id="spending-scale"></span><span>₹0</span></div>
+              <div class="spending-bars" id="spending-bars" role="group" aria-label="Bill totals by date"></div>
+            </div>
+          </div>
+        </section>
+        <section class="chart-card" aria-labelledby="category-title">
+          <div class="chart-header"><h3 id="category-title">Spending by category</h3></div>
+          <div class="category-chart">
+            <div id="category-donut" class="category-donut" aria-hidden="true"></div>
+            <div id="category-legend" class="category-legend" role="group" aria-label="Filter bills by category"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section class="batch-panel" id="batch-panel" aria-labelledby="batch-title" hidden>
+      <h2 id="batch-title">Latest batch</h2>
+      <p id="batch-summary" role="status"></p>
+      <ul id="batch-items"></ul>
+    </section>
     <section class="metrics" id="metrics" aria-label="Invoice outcome counts"></section>
     <section class="ledger" aria-labelledby="queue-title">
       <div class="ledger-header">
-        <div><h2 id="queue-title">Invoice ledger</h2><p id="queue-note">Each upload has one current SQL outcome.</p></div>
-        <div class="ledger-actions"><label for="filter" class="filter">Show <select id="filter"><option value="">All outcomes</option><option value="NEEDS_HUMAN_REVIEW">Needs review</option><option value="AUTO_PROCESSED">Auto-processed</option><option value="REVIEW_RESOLVED">Reviewed</option><option value="REJECTED">Rejected</option></select></label><a class="text-button export-link" id="export-link" href="/api/export.csv" hidden>Export CSV</a></div>
+        <div><h2 id="queue-title" tabindex="-1">Bills</h2><p id="queue-note" role="status">Showing 0 bills.</p></div>
+        <div class="ledger-actions"><label for="filter" class="filter">Show <select id="filter"><option value="">All outcomes</option><option value="VERIFIED">Verified bills</option><option value="NEEDS_HUMAN_REVIEW">Needs review</option><option value="AUTO_PROCESSED">Auto-processed</option><option value="REVIEW_RESOLVED">Reviewed</option><option value="REJECTED">Rejected</option></select></label><a class="text-button export-link" id="export-link" href="/api/export.csv" hidden>Export CSV</a></div>
+      </div>
+      <div class="ledger-filters">
+        <label>Search by merchant or filename<input id="ledger-search" type="search" placeholder="e.g. Harbor Stationery"></label>
+        <label>Category<select id="ledger-category" aria-label="Bill category filter"><option value="">All categories</option></select></label>
+        <label>Bill date from<input id="invoice-from" type="date"></label>
+        <label>Bill date to<input id="invoice-to" type="date"></label>
+        <button type="button" id="clear-filters" class="text-button">Clear filters</button>
+      </div>
+      <div class="storage-meter" id="storage-meter" hidden>
+        <span id="storage-label"></span>
+        <progress id="storage-progress" aria-labelledby="storage-label"></progress>
       </div>
       <div class="table-scroll">
         <table>
-          <thead><tr><th scope="col">Document / vendor</th><th scope="col">Invoice date</th><th scope="col">Total (INR)</th><th scope="col">Outcome</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+          <thead><tr><th scope="col">Merchant</th><th scope="col">Bill date</th><th scope="col">Total (INR)</th><th scope="col">Category</th><th scope="col">Outcome</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
-      <div id="empty" class="empty" hidden><strong>No invoices in this view</strong><p>Upload a file or select a different outcome.</p></div>
+      <div id="empty" class="empty" hidden><strong>No bills in this view</strong><p>Upload a bill or adjust the filters.</p></div>
+      <nav id="ledger-pagination" class="ledger-pagination" aria-label="Bill pages" hidden>
+        <button type="button" id="previous-page" class="text-button">Previous</button>
+        <span id="ledger-page" role="status" tabindex="-1"></span>
+        <button type="button" id="next-page" class="text-button">Next</button>
+      </nav>
     </section>
+    <details class="intake-help">
+      <summary>When is an invoice rejected?</summary>
+      <p>Upload a readable PDF, PNG, or JPEG. Empty, damaged, or password-protected files, unsupported formats, invoices over 12 MiB, PDFs over six pages, and animated or oversized images are rejected. For a multi-image invoice, use six or fewer images.</p>
+      <p>A missing total or a future invoice date sends the invoice to review. A failed model extraction can be retried.</p>
+    </details>
     <footer><a href="/docs">API reference</a><span id="business-date"></span></footer>
   </main>
   <dialog id="detail" aria-labelledby="detail-title">
     <div class="detail-head"><div><p class="eyebrow" id="detail-id"></p><h2 id="detail-title"></h2></div><button type="button" id="close-detail" class="close" aria-label="Close invoice">×</button></div>
     <div class="detail-content" id="detail-content"></div>
+  </dialog>
+  <dialog id="delete-dialog" class="confirm-dialog" aria-labelledby="delete-title">
+    <form id="delete-form">
+      <h2 id="delete-title">Delete this invoice?</h2>
+      <p id="delete-description"></p>
+      <p id="delete-error" class="form-error" role="alert" hidden></p>
+      <div class="confirm-actions"><button type="button" id="cancel-delete" class="text-button" autofocus>Cancel</button><button type="submit" id="confirm-delete" class="primary danger">Delete invoice</button></div>
+    </form>
   </dialog>
 </body>
 </html>

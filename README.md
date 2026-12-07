@@ -6,7 +6,7 @@ Simpo.ai Forward Deployed Engineering assignment, Option 3. A junior accountant 
 
 [Open the live app](https://invoice-desk-x7p0.onrender.com/login) · [Hosting guide](deliverables/HOSTING.md)
 
-**Hosted UI previews** · [Sign in](deliverables/screenshots/01-login-desktop.png) · [Batch upload](deliverables/screenshots/03-batch-upload.png) · [Invoice review](deliverables/screenshots/05-invoice-review.png) · [Mobile ledger](deliverables/screenshots/06-ledger-mobile.png)
+**UI previews** · [My Spending](deliverables/screenshots/09-my-spending.png) · [Sign in](deliverables/screenshots/01-login-desktop.png) · [Batch upload](deliverables/screenshots/03-batch-upload.png) · [Batch results](deliverables/screenshots/04-batch-results.png) · [Invoice review](deliverables/screenshots/05-invoice-review.png) · [Mobile ledger](deliverables/screenshots/06-ledger-mobile.png) · [Duplicate warning](deliverables/screenshots/07-duplicate-warning.png) · [Delete confirmation](deliverables/screenshots/08-delete-confirmation.png)
 
 ## Engineering & AI Log
 
@@ -29,9 +29,15 @@ The vendor matcher now expects a labelled boundary. If the vendor label is absen
 
 Sign in with **Continue with Google**. Supabase Auth manages your account and session. Email-code sign-in awaits sender setup. Select up to 10 invoices per batch. The backend processes up to two invoices concurrently and keeps a separate status for each invoice. You can also combine up to six ordered images into one invoice PDF.
 
+**My Spending** summarizes billed spending from verified bills by bill date. Select the current week, month, or year to update the timeline and category charts. Selecting a bar or category filters the Bills table. Open a bill to view the original or change its category. The table displays ten matching bills per page. Apply the category migration before deploying category editing to a hosted instance. [Category migration](supabase/migrations/202612080002_invoice_categories.sql)
+
+Search your ledger by vendor or filename and filter by invoice date. Latest batch shows what passed, needs review, failed, or was rejected. If extraction fails, retry the saved invoice from the batch or its detail view. If the file matches one already in your account, open the existing invoice, skip it, or approve the duplicate upload.
+
 ### Storage and limits
 
 Original files are stored in the private `invoice-desk-private` bucket in Supabase Storage. Extracted fields, queue status, and review history are stored in the PostgreSQL table `desk_invoices`. Invoice access is scoped to the signed-in account. The live model receives rendered invoice pages for extraction. [Hosted schema](supabase/migrations/202612070001_invoice_desk.sql)
+
+The ledger shows storage usage. After you confirm deletion of a completed or rejected invoice, the app removes its file and ledger record and updates the storage meter. [Ledger controls schema](supabase/migrations/202612080001_ledger_controls.sql)
 
 | Limit | Current value |
 | --- | --- |
@@ -41,9 +47,19 @@ Original files are stored in the private `invoice-desk-private` bucket in Supaba
 
 Supabase Free can pause a project after one week of inactivity. [Supabase plan limits](https://supabase.com/pricing) · [Organization-level billing](https://supabase.com/docs/guides/platform/billing-on-supabase)
 
+### Invoice outcomes
+
+| Outcome | When it happens |
+| --- | --- |
+| Rejected | The upload is empty, unsupported, too large, exceeds the page or image limits, or cannot be opened, such as a damaged or password-protected PDF. Upload a corrected file. |
+| Needs review | A readable invoice has a missing or ambiguous field, conflicting or unverified GST totals, a future issue date, or a vendor name that needs verification. For Indian GST invoices, the app can add the two printed tax components when an independent model reads the printed subtotal and gross total and the amounts reconcile. |
+| Failed extraction | The app could not extract a readable invoice after automatic retries. Retry extraction or complete the review manually from the saved original. |
+
 ### Hosting and uptime
 
 The app runs on **Render Free**. Render spins it down after 15 minutes without incoming traffic. The next request wakes it and can take about a minute. Supabase retains saved invoices and queued jobs during a Render restart or redeploy. Workers pick up pending jobs after the app wakes. [Render Free limits](https://render.com/docs/free)
+
+This service uses the public repository URL. After pushing to `main`, start **Deploy latest commit** in the Render dashboard. [Render deployment guide](https://render.com/docs/deploys#manual-deploys)
 
 Cloudflare Pages can serve the frontend for free. Invoice Desk's current FastAPI backend renders PDFs and runs a Python background worker, so moving the frontend alone leaves the backend's idle behavior in place. A Cloudflare Workers deployment would require adapting that processing flow. Cloudflare Containers requires a paid Workers plan. [Pages pricing](https://developers.cloudflare.com/pages/functions/pricing/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/)
 
@@ -60,13 +76,13 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .venv\Scripts\python.exe -m uvicorn invoice_desk.main:app --host 127.0.0.1 --port 8000
 ```
 
-Set `NVIDIA_API_KEY` in `.env` for live extraction. The app also reads the existing `api_key` name. Open `http://127.0.0.1:8000` and use **Use a mock invoice**, then **Extract fields**. The API reference is at `/docs`. The database starts empty and defaults to `data/invoices.sqlite3`. Set `INVOICE_DB` to use another database.
+Set `NVIDIA_API_KEY` in `.env` for live extraction. The app also reads the existing `api_key` name. Open `http://127.0.0.1:8000`, upload an invoice from `samples/`, then select **Extract fields**. The API reference is at `/docs`. The database starts empty and defaults to `data/invoices.sqlite3`. Set `INVOICE_DB` to use another database.
 
 | `EXTRACTION_MODE` | Behavior |
 | --- | --- |
 | `vision` (default) | Send rendered page images together to Nemotron 3.5 Super VL and constrain the four-field JSON response. |
 | `parse` | Send one page at a time to Nemotron 3.5 Parse, then map labelled text and layout to the same four fields. |
-| `fixture` | Replay the labelled extraction values for the five exact sample files without a network call. The badge identifies the mode and the same review and SQL paths still run. Other valid documents go to review. |
+| `fixture` | Replay the labelled extraction values for the five exact sample files without a network call. The same review and SQL paths still run. Other valid documents go to review. |
 
 On Windows, set `$env:EXTRACTION_MODE = 'fixture'` before starting Uvicorn to try the included samples without an API key. On macOS or Linux, use `.venv/bin/python` and set `EXTRACTION_MODE=fixture` in the environment or `.env`.
 

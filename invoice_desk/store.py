@@ -5,10 +5,12 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-from .domain import REASONS
+from .domain import REASONS, bill_category
 
 
 STATUSES = ("AUTO_PROCESSED", "NEEDS_HUMAN_REVIEW", "REVIEW_RESOLVED", "REJECTED")
+OUTCOMES = """SELECT outcome.*, saved.category FROM invoice_outcomes AS outcome
+              LEFT JOIN upload_categories AS saved ON saved.upload_id = outcome.id"""
 
 
 def timestamp():
@@ -20,6 +22,7 @@ def serialize(row):
     for field in ("original_fields", "reason_codes"):
         result[field] = json.loads(result[field])
     result["reasons"] = [REASONS[code] for code in result["reason_codes"]]
+    result["category"] = bill_category(result["vendor_name"], result["category"])
     for field in ("total", "tax"):
         cents = result.pop(f"{field}_cents")
         result[f"{field}_amount"] = format(Decimal(cents) / 100, ".2f") if cents is not None else None
@@ -55,11 +58,11 @@ class InvoiceStore:
                 (name, digest, timestamp(), mime, document, mode, model, latency, status,
                  fields.model_dump_json(), json.dumps(reasons), rejection, *fields.sql_values()),
             ).lastrowid
-            return serialize(conn.execute("SELECT * FROM invoice_outcomes WHERE id = ?", (invoice_id,)).fetchone())
+            return serialize(conn.execute(OUTCOMES + " WHERE outcome.id = ?", (invoice_id,)).fetchone())
 
     def snapshot(self):
         with self.connect() as conn:
-            rows = conn.execute("SELECT * FROM invoice_outcomes ORDER BY id DESC").fetchall()
+            rows = conn.execute(OUTCOMES + " ORDER BY outcome.id DESC").fetchall()
         counts = dict.fromkeys(STATUSES, 0)
         for row in rows:
             counts[row["status"]] += 1
@@ -69,6 +72,17 @@ class InvoiceStore:
         with self.connect() as conn:
             return conn.execute("SELECT mime, document FROM uploads WHERE id = ? AND document IS NOT NULL",
                                 (invoice_id,)).fetchone()
+
+    def set_category(self, invoice_id, category):
+        with self.connect() as conn:
+            updated = conn.execute(
+                """INSERT INTO upload_categories (upload_id, category)
+                   SELECT id, ? FROM uploads WHERE id = ? AND intake_status <> 'REJECTED'
+                   ON CONFLICT(upload_id) DO UPDATE SET category = excluded.category""",
+                (category, invoice_id),
+            ).rowcount
+            row = conn.execute(OUTCOMES + " WHERE outcome.id = ?", (invoice_id,)).fetchone()
+        return updated == 1, serialize(row) if row else None
 
     def resolve(self, invoice_id, fields, reviewer, note):
         with self.connect() as conn:
@@ -80,5 +94,5 @@ class InvoiceStore:
                    ON CONFLICT(upload_id) DO NOTHING""",
                 (reviewer, note, timestamp(), *fields.sql_values(), invoice_id),
             ).rowcount
-            row = conn.execute("SELECT * FROM invoice_outcomes WHERE id = ?", (invoice_id,)).fetchone()
+            row = conn.execute(OUTCOMES + " WHERE outcome.id = ?", (invoice_id,)).fetchone()
         return inserted == 1, serialize(row) if row else None
