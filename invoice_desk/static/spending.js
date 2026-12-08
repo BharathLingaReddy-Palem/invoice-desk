@@ -1,6 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const dayFormat = new Intl.DateTimeFormat("en-IN", {day: "numeric", month: "short", timeZone: "UTC"});
 const monthFormat = new Intl.DateTimeFormat("en-IN", {month: "short", timeZone: "UTC"});
+const monthYearFormat = new Intl.DateTimeFormat("en-IN", {month: "long", year: "numeric", timeZone: "UTC"});
 const weekdayFormat = new Intl.DateTimeFormat("en-IN", {weekday: "short", timeZone: "UTC"});
 const rupees = new Intl.NumberFormat("en-IN");
 const colors = ["#316b50", "#ba713c", "#70875c", "#497c87", "#aa935d"];
@@ -16,13 +17,12 @@ const shift = (date, days) => new Date(date.getTime() + days * 86400000);
 const monthStart = (date, offset = 0) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1));
 const weekOffset = (date) => (date.getUTCDay() + 6) % 7;
 
-function periodRange(period, today) {
+function periodRange(period, today, year = today.getUTCFullYear()) {
   if (period === "week") {
     const start = shift(today, -weekOffset(today));
     return [start, shift(start, 6)];
   }
   if (period === "month") return [monthStart(today), shift(monthStart(today, 1), -1)];
-  const year = today.getUTCFullYear();
   return [new Date(Date.UTC(year, 0, 1)), new Date(Date.UTC(year, 11, 31))];
 }
 
@@ -129,33 +129,68 @@ function renderCategories(entries, from, to, filter) {
 }
 
 export function createSpendingDashboard(filter) {
-  let period = "month";
+  let selection;
   let entries = [];
   let today;
+  let availableYears = [];
   const cards = Array.from(byId("spending-cards").querySelectorAll("button"));
+  const yearSelect = byId("spending-year");
+
+  function activePeriod() {
+    if (selection) return selection;
+    const [start, end] = periodRange("month", today);
+    const thisYear = today.getUTCFullYear();
+    if (!entries.length || entries.some((bill) => inRange(bill, iso(start), iso(end)))) {
+      return {period: "month", year: thisYear};
+    }
+    const latestBillYear = Math.max(...entries.map((bill) => Number(bill.invoice_date.slice(0, 4))));
+    return {period: "year", year: latestBillYear};
+  }
 
   function drawCharts() {
-    const [start, end] = periodRange(period, today);
+    const {period, year} = activePeriod();
+    const [start, end] = periodRange(period, today, year);
     const from = iso(start);
     const to = iso(end);
     const matching = entries.filter((entry) => inRange(entry, from, to));
-    byId("spending-period-note").textContent = `${dayFormat.format(start)} – ${dayFormat.format(end)} ${end.getUTCFullYear()}`;
+    const range = start.getUTCFullYear() === end.getUTCFullYear()
+      ? `${dayFormat.format(start)} – ${dayFormat.format(end)} ${end.getUTCFullYear()}` : `${from} – ${to}`;
+    byId("spending-period-note").textContent = `Charts · ${range}`;
+    byId("spending-empty").textContent = entries.length
+      ? "No verified bills in this period. Choose another period to see your bills."
+      : "No verified bills yet.";
+    for (const card of cards) {
+      card.setAttribute("aria-pressed", card.dataset.period === period && year === today.getUTCFullYear());
+    }
+    yearSelect.value = period === "year" ? String(year) : "";
     renderTrend(period, start, end, matching, filter);
     renderCategories(matching, from, to, filter);
   }
 
   for (const card of cards) {
     card.addEventListener("click", () => {
-      period = card.dataset.period;
-      for (const button of cards) button.setAttribute("aria-pressed", button === card);
+      selection = {period: card.dataset.period, year: today.getUTCFullYear()};
       drawCharts();
     });
   }
+  yearSelect.addEventListener("change", () => {
+    selection = {period: "year", year: Number(yearSelect.value)};
+    drawCharts();
+  });
 
-  return (bills, businessDate) => {
+  function render(bills, businessDate) {
     today = dateAt(businessDate);
     entries = bills.filter(isVerified).map((bill) => ({...bill, cents: amountCents(bill.total_amount)}))
       .filter((bill) => bill.invoice_date && bill.cents !== null);
+    const years = [...new Set([today.getUTCFullYear(), ...entries.map((bill) => Number(bill.invoice_date.slice(0, 4)))])]
+      .sort((a, b) => b - a);
+    if (years.join() !== availableYears.join()) {
+      yearSelect.replaceChildren(new Option("Choose year", "", true, true), ...years.map((year) => new Option(year, year)));
+      yearSelect.options[0].disabled = true;
+      availableYears = years;
+    }
+    byId("spending-year-control").hidden = years.length < 2;
+    if (selection && !years.includes(selection.year)) selection = undefined;
     const awaiting = bills.filter((bill) => bill.status === "NEEDS_HUMAN_REVIEW").length;
     const review = byId("spending-review");
     review.hidden = awaiting === 0;
@@ -168,5 +203,19 @@ export function createSpendingDashboard(filter) {
     }
     drawCharts();
     byId("spending").hidden = false;
-  };
+  }
+
+  function showBill(bill) {
+    if (!isVerified(bill) || !bill.invoice_date || amountCents(bill.total_amount) === null) return null;
+    const {period, year} = activePeriod();
+    const [start, end] = periodRange(period, today, year);
+    if (!inRange(bill, iso(start), iso(end))) {
+      selection = {period: "year", year: Number(bill.invoice_date.slice(0, 4))};
+      drawCharts();
+      return String(selection.year);
+    }
+    return period === "year" ? String(year) : period === "month" ? monthYearFormat.format(today) : "this week";
+  }
+
+  return {render, showBill};
 }

@@ -1,4 +1,4 @@
-import {categoryLabels, createSpendingDashboard, isVerified} from "./spending.js";
+import {categoryLabels, createSpendingDashboard, isVerified} from "./spending.js?v=2.2.1";
 
 const byId = (id) => document.getElementById(id);
 const labels = {
@@ -15,7 +15,7 @@ const flaggedField = {
 const cash = new Intl.NumberFormat("en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const pageSize = 10;
 const ledgerFields = ["filter", "ledger-search", "ledger-category", "invoice-from", "invoice-to"];
-const renderSpending = createSpendingDashboard(showSpendingBills);
+const spending = createSpendingDashboard(showSpendingBills);
 let snapshot = {total: 0, counts: {}, invoices: []};
 let businessDate;
 let ledgerPage = 1;
@@ -188,7 +188,7 @@ async function refresh() {
   }
   activeBatch ??= snapshot.invoices.find((row) => row.batch_id)?.batch_id;
   render();
-  renderSpending(snapshot.invoices, businessDate);
+  spending.render(snapshot.invoices, businessDate);
   clearTimeout(queuedPoll);
   if (hosted && snapshot.invoices.some((row) => pending(row.status))) {
     queuedPoll = setTimeout(() => refresh().catch((error) => notice(error.message, true)), 3000);
@@ -332,8 +332,13 @@ function categoryEditor(row) {
       });
       saved = updated.category;
       row.category = saved;
-      await refresh();
-      message.textContent = "Category saved";
+      snapshot.invoices = snapshot.invoices.map((bill) => bill.id === updated.id ? updated : bill);
+      render();
+      spending.render(snapshot.invoices, businessDate);
+      const period = spending.showBill(updated);
+      message.textContent = period ? `Category saved. Charts updated for ${period}.` :
+        "Category saved. This bill will count once verified.";
+      refresh().catch((error) => notice(error.message, true));
     } catch (error) {
       message.textContent = error.message;
     } finally {

@@ -41,6 +41,8 @@ Sign in with **Continue with Google**. Supabase Auth manages your account and se
 
 **My Spending** summarizes billed spending from verified bills by bill date. Select the current week, month, or year to update the timeline and category charts. Selecting a bar or category filters the Bills table. Open a bill to view the original or change its category. The table displays ten matching bills per page. Apply the category migration before deploying category editing to a hosted instance. [Category migration](supabase/migrations/202612080002_invoice_categories.sql)
 
+When the current month is empty, the charts open on the most recent year with verified bills. Use **Chart year** to see earlier years. Saving a category moves the charts to the bill’s year when the bill falls outside the selected period.
+
 Search your ledger by vendor or filename and filter by invoice date. Latest batch shows what passed, needs review, failed, or was rejected. If extraction fails, retry the saved invoice from the batch or its detail view. If the file matches one already in your account, open the existing invoice, skip it, or approve the duplicate upload.
 
 ### Storage and limits

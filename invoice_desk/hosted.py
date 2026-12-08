@@ -131,7 +131,7 @@ def create_hosted_app(env, cloud=None, extractor=None, start_workers=True):
             cloud.client.close()
             engine.client.close()
 
-    app = FastAPI(title="Invoice Desk", version="2.2.0", lifespan=lifespan)
+    app = FastAPI(title="Invoice Desk", version="2.2.1", lifespan=lifespan)
     app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
     app.mount("/samples", StaticFiles(directory=SAMPLES), name="samples")
     router, account = accounts(cloud, origin, google, email)

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Invoice Desk</title>
-  <link rel="stylesheet" href="/assets/style.css">
-  <script type="module" src="/assets/desk.js"></script>
+  <link rel="stylesheet" href="/assets/style.css?v=2.2.1">
+  <script type="module" src="/assets/desk.js?v=2.2.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -41,9 +41,13 @@
         <button type="button" class="spending-card" data-period="month" aria-pressed="true"><span>This month</span><strong></strong><small></small></button>
         <button type="button" class="spending-card" data-period="year" aria-pressed="false"><span>This year</span><strong></strong><small></small></button>
       </div>
+      <div class="chart-period">
+        <p id="spending-period-note" role="status"></p>
+        <label id="spending-year-control" for="spending-year" hidden>Chart year <select id="spending-year"></select></label>
+      </div>
       <div class="spending-charts">
         <section class="chart-card" aria-labelledby="trend-title">
-          <div class="chart-header"><h3 id="trend-title">Spending over time</h3><p id="spending-period-note"></p></div>
+          <div class="chart-header"><h3 id="trend-title">Spending over time</h3></div>
           <p id="spending-empty" class="chart-empty" hidden>No verified bills in this period.</p>
           <div id="spending-trend" class="chart-scroll" hidden>
             <div class="trend-chart">

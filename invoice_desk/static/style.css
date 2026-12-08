@@ -54,7 +54,10 @@ h2 { font-size: 2rem; margin: 0; }
 .spending-card[aria-pressed="true"] { background: #e8f2e3; border-color: #779c83; }
 .spending-card span, .spending-card small { display: block; color: var(--muted); font-size: .83rem; }
 .spending-card strong { display: block; margin: 6px 0 2px; font-size: clamp(1.45rem, 3vw, 2.35rem); line-height: 1.1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.spending-charts { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.chart-period { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin: 11px 2px 8px; color: var(--muted); font-size: .81rem; }
+.chart-period p { margin: 0; }
+.chart-period select { padding: 4px 7px; }
+.spending-charts { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; }
 .chart-card { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 15px 16px; }
 .chart-header h3 { font-size: .98rem; margin: 0; }
 .chart-empty { color: var(--muted); margin: 30px 0; text-align: center; font-size: .87rem; }
