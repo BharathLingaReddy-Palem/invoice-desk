@@ -1,12 +1,22 @@
 # Invoice Desk
 
-Simpo.ai Forward Deployed Engineering assignment, Option 3. A junior accountant uploads an INR invoice, sees the vendor, issue date, gross total and tax, and can resolve flagged fields beside the original. Every upload with a file has one current SQL outcome.
+Invoice Desk is a personal bill tracker for INR invoices and receipts. Upload a bill to extract the merchant, date, gross total, and tax. Verify flagged fields beside the original, then explore weekly, monthly, and yearly spending. The extraction workflow was built for the Simpo.ai Forward Deployed Engineering assignment, Option 3.
 
-[Two-page Pilot Pack](deliverables/Invoice-Desk-Pilot-Pack.pdf) · [Live model comparison](deliverables/model-comparison.json) · [Mock invoices and expected outcomes](samples/expected.json) · [Demo guide](deliverables/DEMO.md)
+**[Open Invoice Desk on Render](https://invoice-desk-x7p0.onrender.com/)** · [Google sign-in](https://invoice-desk-x7p0.onrender.com/login) · [Hosting guide](deliverables/HOSTING.md)
 
-[Open the live app](https://invoice-desk-x7p0.onrender.com/login) · [Hosting guide](deliverables/HOSTING.md)
+[Two-page Pilot Pack](deliverables/Invoice-Desk-Pilot-Pack.pdf) · [Live model comparison](deliverables/model-comparison.json) · [Sample bills](samples/) · [Expected extraction outcomes](samples/expected.json) · [Demo guide](deliverables/DEMO.md)
 
-**UI previews** · [My Spending](deliverables/screenshots/09-my-spending.png) · [Sign in](deliverables/screenshots/01-login-desktop.png) · [Batch upload](deliverables/screenshots/03-batch-upload.png) · [Batch results](deliverables/screenshots/04-batch-results.png) · [Invoice review](deliverables/screenshots/05-invoice-review.png) · [Mobile ledger](deliverables/screenshots/06-ledger-mobile.png) · [Duplicate warning](deliverables/screenshots/07-duplicate-warning.png) · [Delete confirmation](deliverables/screenshots/08-delete-confirmation.png)
+## Live app screenshots
+
+These screens were captured on the Render deployment using a dedicated demo account and synthetic sample bills. The browser test uploaded 11 bills. Nine processed automatically and two went to review. The test also verified 10-bill pagination, chart filters, a saved review, and a saved category change. Choose any image to view it at full size. [Public sample image dataset](https://huggingface.co/datasets/Divya52/indian-gst-invoices)
+
+| Google sign-in | Upload workspace |
+| --- | --- |
+| [![Live Google sign-in page](deliverables/screenshots/live-01-sign-in.png)](deliverables/screenshots/live-01-sign-in.png) | [![My Spending workspace with a bill selected for upload](deliverables/screenshots/live-02-upload-workspace.png)](deliverables/screenshots/live-02-upload-workspace.png) |
+| **Spending totals and interactive charts** | **Bill records and pagination** |
+| [![Weekly, monthly, and yearly spending cards with timeline and category charts](deliverables/screenshots/live-03-spending-charts.png)](deliverables/screenshots/live-03-spending-charts.png) | [![Bill records showing the merchant, date, spending category, outcome, and pagination](deliverables/screenshots/live-04-bill-records.png)](deliverables/screenshots/live-04-bill-records.png) |
+| **Opened bill awaiting review** | **Saved review** |
+| [![Original bill beside the flagged fields before review](deliverables/screenshots/live-05-opened-bill.png)](deliverables/screenshots/live-05-opened-bill.png) | [![Saved review showing the corrected bill date and reviewed status](deliverables/screenshots/live-06-saved-review.png)](deliverables/screenshots/live-06-saved-review.png) |
 
 ## Engineering & AI Log
 
